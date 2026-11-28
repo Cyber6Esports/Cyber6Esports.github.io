@@ -5848,57 +5848,76 @@
       subtitle = '',
       lines = [],
       weeklyKpis = null,
+      weeklyRows = null,
       screenshotSrc = null,
-      accentColor = '#d4af37'
+      accentColor = '#c81825'
     } = cardConfig;
 
+    const hasWeeklyKpis = Boolean(weeklyKpis && Array.isArray(weeklyKpis) && weeklyKpis.length === 4);
+    const hasWeeklyTable = Boolean(hasWeeklyKpis && Array.isArray(weeklyRows) && weeklyRows.length > 0);
+
+    // Автоматическая высота холста: если в отчёте > 6 игроков (Основной + Запас), холст аккуратно растёт, не обрезая никого!
+    const canvasW = 1280;
+    let canvasH = 720;
+    if (hasWeeklyTable) {
+      const tableHeaderH = 38;
+      const rowH = 48;
+      const rowGap = 7;
+      const tableTopY = 304;
+      const neededH = tableTopY + tableHeaderH + (weeklyRows.length * (rowH + rowGap)) + 96;
+      canvasH = Math.max(720, Math.min(2400, neededH));
+    } else if (hasWeeklyKpis && lines.length > 6) {
+      canvasH = Math.max(720, Math.min(2200, 310 + lines.length * 52 + 96));
+    }
+
     const canvas = document.createElement('canvas');
-    canvas.width = 1280;
-    canvas.height = 720;
+    canvas.width = canvasW;
+    canvas.height = canvasH;
     const ctx = canvas.getContext('2d');
 
-    // 1. Глубокий матовый обсидиан + кармин в стиле нового логотипа [C6E]
-    const bgGrad = ctx.createLinearGradient(0, 0, 1280, 720);
+    // 1. Глубокий матовый обсидиан + королевский кармин в стиле нового логотипа [C6E]
+    const bgGrad = ctx.createLinearGradient(0, 0, canvasW, canvasH);
     bgGrad.addColorStop(0, '#09090d');
-    bgGrad.addColorStop(0.55, '#050507');
+    bgGrad.addColorStop(0.5, '#050507');
     bgGrad.addColorStop(1, '#14080a');
     ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, 1280, 720);
+    ctx.fillRect(0, 0, canvasW, canvasH);
 
-    // Благородный карминный блик
-    const radGlow = ctx.createRadialGradient(1080, 160, 10, 1080, 160, 460);
+    // Мягкий благородный карминный блик
+    const radGlow = ctx.createRadialGradient(1060, 160, 10, 1060, 160, 480);
     radGlow.addColorStop(0, 'rgba(200, 24, 37, 0.16)');
     radGlow.addColorStop(0.6, 'rgba(200, 24, 37, 0.04)');
     radGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = radGlow;
-    ctx.fillRect(0, 0, 1280, 720);
+    ctx.fillRect(0, 0, canvasW, canvasH);
 
-    // Элегантный водяной знак нового логотипа [C6E] на фоне КАЖДОЙ карточки
+    // Водяной знак нового логотипа [C6E] по центру фона КАЖДОЙ карточки
     const bgBrandLogo = document.getElementById('hiddenBrandLogo');
     if (bgBrandLogo && bgBrandLogo.complete && bgBrandLogo.naturalWidth > 0) {
       ctx.save();
-      ctx.globalAlpha = 0.075;
-      ctx.drawImage(bgBrandLogo, 320, 40, 640, 640);
+      ctx.globalAlpha = 0.065;
+      const wmSize = Math.min(620, Math.round(canvasH * 0.78));
+      ctx.drawImage(bgBrandLogo, Math.round((canvasW - wmSize) / 2), Math.round((canvasH - wmSize) / 2), wmSize, wmSize);
       ctx.restore();
     }
 
-    // 2. Тонкая карминно-белая ювелирная рамка
+    // 2. Ювелирная двойная рамка
     const accent = (accentColor && accentColor !== '#d4af37' && accentColor !== '#f5b041') ? accentColor : '#c81825';
-    ctx.strokeStyle = 'rgba(200, 24, 37, 0.42)';
+    ctx.strokeStyle = 'rgba(200, 24, 37, 0.44)';
     ctx.lineWidth = 1.6;
-    ctx.strokeRect(26, 26, 1228, 668);
+    ctx.strokeRect(26, 26, canvasW - 52, canvasH - 52);
 
-    ctx.strokeStyle = 'rgba(245, 243, 238, 0.08)';
+    ctx.strokeStyle = 'rgba(245, 243, 238, 0.07)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(36, 36, 1208, 648);
+    ctx.strokeRect(36, 36, canvasW - 72, canvasH - 72);
 
     // Верхняя фирменная полоса (кармин -> белый -> глубокий кармин)
-    const goldGrad = ctx.createLinearGradient(26, 0, 1254, 0);
-    goldGrad.addColorStop(0, accent);
-    goldGrad.addColorStop(0.5, '#f5f3ee');
-    goldGrad.addColorStop(1, '#7a0e16');
-    ctx.fillStyle = goldGrad;
-    ctx.fillRect(26, 26, 1228, 4);
+    const topBarGrad = ctx.createLinearGradient(26, 0, canvasW - 26, 0);
+    topBarGrad.addColorStop(0, accent);
+    topBarGrad.addColorStop(0.5, '#f5f3ee');
+    topBarGrad.addColorStop(1, '#7a0e16');
+    ctx.fillStyle = topBarGrad;
+    ctx.fillRect(26, 26, canvasW - 52, 4);
 
     const cleanCanvasText = (str) => String(str || '')
       .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}]/gu, '')
@@ -5933,31 +5952,26 @@
       return out;
     };
 
-    const hasWeeklyKpis = Boolean(weeklyKpis && Array.isArray(weeklyKpis) && weeklyKpis.length === 4);
     let shotImg = null;
     if (!hasWeeklyKpis && screenshotSrc) {
       shotImg = await loadCanvasImage(screenshotSrc);
     }
     const proofDrawn = Boolean(shotImg && shotImg.naturalWidth > 0 && shotImg.naturalHeight > 0);
 
-    // РЕЖИМ C (ПОБЕДА / ОТЧЁТ О МАТЧЕ СО СКРИНОМ ТАБА):
-    // Широкий скрин Таба (~2.2:1) размещаем СВЕРХУ или СПРАВА с ЧЕСТНЫМ aspect-ratio contain — НИКОГДА НЕ ПЛЮЩИМ!
+    // РЕЖИМ C: ПОБЕДА / ОТЧЁТ О МАТЧЕ СО СКРИНОМ ТАБА (STRICT CONTAIN — БЕЗ СПЛЮЩИВАНИЯ)
     if (proofDrawn) {
       const headerMaxW = 1148;
-
-      // Верхний бейдж
       const badgeStr = cleanCanvasText(badge).toUpperCase();
-      fitFont(badgeStr, '800', 13, 10, 'Orbitron, Montserrat, sans-serif', 540);
-      const badgeW = Math.min(580, Math.max(280, Math.ceil(ctx.measureText(badgeStr).width) + 34));
+      fitFont(badgeStr, '800', 13, 10, 'Orbitron, Montserrat, sans-serif', 560);
+      const badgeW = Math.min(600, Math.max(280, Math.ceil(ctx.measureText(badgeStr).width) + 34));
       ctx.fillStyle = 'rgba(200, 24, 37, 0.14)';
       ctx.fillRect(64, 48, badgeW, 32);
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1;
       ctx.strokeRect(64, 48, badgeW, 32);
-      ctx.fillStyle = accent;
+      ctx.fillStyle = '#f5f3ee';
       ctx.fillText(badgeStr, 80, 69);
 
-      // Заголовок матча + подзаголовок
       const titleStr = cleanCanvasText(title).toUpperCase();
       fitFont(titleStr, '900', 34, 20, 'Orbitron, Montserrat, sans-serif', headerMaxW);
       ctx.fillStyle = '#ffffff';
@@ -5970,8 +5984,6 @@
         ctx.fillText(subStr, 64, 150);
       }
 
-      // Левая колонка: чистые строки статистики (x=64..574, w=510)
-      // Правая колонка: Скрин Таба (x=598..1216, w=618, h=430) — строго CONTAIN, сохраняем 100% оригинальных пропорций!
       const boxX = 598, boxY = 176, boxW = 618, boxH = 428;
       ctx.save();
       ctx.fillStyle = '#050608';
@@ -5982,14 +5994,13 @@
 
       const pad = 10;
       const innerW = boxW - pad * 2;
-      const innerH = boxH - pad * 2 - 28; // место под плашку сверху
+      const innerH = boxH - pad * 2 - 28;
       const scale = Math.min(innerW / shotImg.naturalWidth, innerH / shotImg.naturalHeight);
       const drawW = Math.round(shotImg.naturalWidth * scale);
       const drawH = Math.round(shotImg.naturalHeight * scale);
       const drawX = boxX + Math.round((boxW - drawW) / 2);
       const drawY = boxY + 34 + Math.round((innerH - drawH) / 2);
 
-      // Аккуратная верхняя подпись контейнера скрина
       ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
       ctx.fillRect(boxX + 1, boxY + 1, boxW - 2, 30);
       ctx.fillStyle = accent;
@@ -6001,7 +6012,6 @@
       ctx.drawImage(shotImg, drawX, drawY, drawW, drawH);
       ctx.restore();
 
-      // Левая таблица строк игроков
       const lineW = 510;
       let rowY = 176;
       const maxRows = lines.slice(0, 6);
@@ -6028,7 +6038,7 @@
         ctx.fillStyle = accent;
         ctx.fillRect(64, rowY, 4, rowH);
 
-        ctx.fillStyle = '#f5f2eb';
+        ctx.fillStyle = '#f5f3ee';
         const totalTextH = wrapped.length * lineH;
         let textY = rowY + Math.round((rowH - totalTextH) / 2) + lineH - 4;
         wrapped.forEach((wl) => {
@@ -6038,10 +6048,156 @@
         });
         rowY += rowH + gap;
       });
-    } else {
-      // РЕЖИМ A (ЕЖЕНЕДЕЛЬНЫЙ ОТЧЁТ) ИЛИ РЕЖИМ B (РОСТЕР / НОВОСТЬ / РАСПИСАНИЕ / APEX RANK)
-      const headerMaxW = hasWeeklyKpis ? 1148 : 835;
+    } else if (hasWeeklyTable) {
+      // РЕЖИМ A (PRO BROADCAST): ЕЖЕНЕДЕЛЬНЫЙ ОТЧЁТ ВСЕГО СОСТАВА (ОСНОВНОЙ + ЗАПАС)
+      // Компактный логотип с короной в правом верхнем углу шапки
+      if (bgBrandLogo && bgBrandLogo.complete && bgBrandLogo.naturalWidth > 0) {
+        ctx.save();
+        const lSize = 104;
+        ctx.drawImage(bgBrandLogo, canvasW - 64 - lSize, 46, lSize, lSize);
+        ctx.restore();
+      }
 
+      const headerMaxW = 1010;
+      const badgeStr = cleanCanvasText(badge).toUpperCase();
+      fitFont(badgeStr, '800', 13, 10, 'Orbitron, Montserrat, sans-serif', headerMaxW);
+      const badgeW = Math.min(headerMaxW, Math.max(340, Math.ceil(ctx.measureText(badgeStr).width) + 34));
+      ctx.fillStyle = 'rgba(200, 24, 37, 0.16)';
+      ctx.fillRect(64, 50, badgeW, 32);
+      ctx.strokeStyle = 'rgba(200, 24, 37, 0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(64, 50, badgeW, 32);
+      ctx.fillStyle = '#f5f3ee';
+      ctx.fillText(badgeStr, 80, 71);
+
+      const titleStr = cleanCanvasText(title).toUpperCase();
+      fitFont(titleStr, '900', 34, 22, 'Orbitron, Montserrat, sans-serif', headerMaxW);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(titleStr, 64, 124);
+
+      if (subtitle) {
+        const subStr = cleanCanvasText(subtitle);
+        fitFont(subStr, '700', 16.5, 12.5, 'Montserrat, sans-serif', headerMaxW);
+        ctx.fillStyle = '#e52836';
+        ctx.fillText(subStr, 64, 152);
+      }
+
+      // 4 KPI-карточки клана
+      const boxW = 274;
+      const boxH = 86;
+      const kpiTopY = 182;
+      weeklyKpis.forEach((kpi, idx) => {
+        const bx = 64 + idx * (boxW + 18);
+        ctx.fillStyle = 'rgba(14, 14, 20, 0.92)';
+        ctx.fillRect(bx, kpiTopY, boxW, boxH);
+        ctx.strokeStyle = 'rgba(245, 243, 238, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, kpiTopY, boxW, boxH);
+        // Верхняя карминная полоска KPI
+        ctx.fillStyle = kpi.color || '#c81825';
+        ctx.fillRect(bx, kpiTopY, boxW, 3);
+
+        const lblTxt = cleanCanvasText(kpi.label).toUpperCase();
+        ctx.fillStyle = '#9a9691';
+        fitFont(lblTxt, '800', 11, 9.5, 'Orbitron, Montserrat, sans-serif', boxW - 28);
+        ctx.fillText(lblTxt, bx + 16, kpiTopY + 29);
+
+        const valTxt = cleanCanvasText(kpi.value);
+        ctx.fillStyle = kpi.color || '#ffffff';
+        fitFont(valTxt, '900', 23, 14, 'Orbitron, Montserrat, sans-serif', boxW - 28);
+        ctx.fillText(valTxt, bx + 16, kpiTopY + 64);
+      });
+
+      // Табличная шапка (выровненные колонки)
+      const tableX = 64;
+      const tableW = 1152;
+      let curY = 294;
+      ctx.fillStyle = 'rgba(200, 24, 37, 0.18)';
+      ctx.fillRect(tableX, curY, tableW, 34);
+      ctx.strokeStyle = 'rgba(200, 24, 37, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tableX, curY, tableW, 34);
+
+      ctx.fillStyle = '#d8d6d0';
+      ctx.font = '800 11.5px Orbitron, Montserrat, sans-serif';
+      ctx.fillText('#', tableX + 18, curY + 22);
+      ctx.fillText('БОЕЦ [C6E]', tableX + 74, curY + 22);
+      ctx.fillText('СОСТАВ', tableX + 470, curY + 22);
+      ctx.fillText('ПРАКИ', tableX + 610, curY + 22);
+      ctx.fillText('У / С', tableX + 735, curY + 22);
+      ctx.fillText('K/D', tableX + 895, curY + 22);
+      ctx.fillText('APEX RANK', tableX + 1015, curY + 22);
+
+      curY += 42;
+      const rowH = 48;
+      const rowGap = 7;
+
+      weeklyRows.forEach((r, idx) => {
+        const isTop1 = idx === 0 && r.matchesPlayed > 0;
+        const isTop3 = idx < 3 && r.matchesPlayed > 0;
+        const isReserve = r.squadTag === 'ЗАП';
+
+        ctx.fillStyle = isTop1
+          ? 'rgba(200, 24, 37, 0.16)'
+          : (idx % 2 === 0 ? 'rgba(255, 255, 255, 0.035)' : 'rgba(255, 255, 255, 0.018)');
+        ctx.fillRect(tableX, curY, tableW, rowH);
+
+        ctx.strokeStyle = isTop1 ? 'rgba(200, 24, 37, 0.58)' : 'rgba(255, 255, 255, 0.07)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tableX, curY, tableW, rowH);
+
+        // Левый акцентный маркер (кармин для основы / сталь для запаса)
+        ctx.fillStyle = isTop1 ? '#e52836' : (isReserve ? '#6e727a' : '#c81825');
+        ctx.fillRect(tableX, curY, 4, rowH);
+
+        // # Номер
+        ctx.fillStyle = isTop3 ? '#f5f3ee' : '#9a9691';
+        ctx.font = '900 16px Orbitron, Montserrat, sans-serif';
+        ctx.fillText(`#${idx + 1}`, tableX + 16, curY + 30);
+
+        // Никнейм бойца
+        const nickClean = cleanCanvasText(r.nick);
+        ctx.fillStyle = '#ffffff';
+        fitFont(nickClean, '800', 17, 13, 'Montserrat, sans-serif', 380);
+        ctx.fillText(nickClean, tableX + 74, curY + 30);
+
+        // Бейдж ОСН / ЗАП
+        const pillX = tableX + 468;
+        const pillY = curY + 12;
+        ctx.fillStyle = isReserve ? 'rgba(154, 150, 145, 0.16)' : 'rgba(200, 24, 37, 0.22)';
+        ctx.fillRect(pillX, pillY, 96, 24);
+        ctx.strokeStyle = isReserve ? 'rgba(154, 150, 145, 0.35)' : 'rgba(200, 24, 37, 0.55)';
+        ctx.strokeRect(pillX, pillY, 96, 24);
+        ctx.fillStyle = isReserve ? '#b8b5b0' : '#ff6b76';
+        ctx.font = '800 11px Orbitron, Montserrat, sans-serif';
+        ctx.fillText(isReserve ? 'ЗАПАС' : 'ОСНОВА', pillX + (isReserve ? 20 : 14), pillY + 16);
+
+        // Праки
+        ctx.fillStyle = r.matchesPlayed > 0 ? '#f5f3ee' : '#6c6a66';
+        ctx.font = '700 16px Montserrat, sans-serif';
+        ctx.fillText(String(r.matchesPlayed), tableX + 626, curY + 30);
+
+        // У / С
+        ctx.fillStyle = r.kills > 0 ? '#d8d6d0' : '#6c6a66';
+        ctx.font = '700 16px Montserrat, sans-serif';
+        ctx.fillText(`${r.kills} / ${r.deaths}`, tableX + 735, curY + 30);
+
+        // K/D с цветовой индикацией
+        const kdNum = parseFloat(r.liveKd) || 0;
+        ctx.fillStyle = r.matchesPlayed === 0 ? '#6c6a66' : (kdNum >= 1.15 ? '#00e676' : (kdNum >= 0.95 ? '#f5f3ee' : '#ff5263'));
+        ctx.font = '900 17px Orbitron, Montserrat, sans-serif';
+        ctx.fillText(r.liveKd, tableX + 895, curY + 30);
+
+        // APEX RANK PTS
+        ctx.fillStyle = r.totalPantheonPts > 0 ? '#f5f3ee' : '#6c6a66';
+        ctx.font = '900 16px Orbitron, Montserrat, sans-serif';
+        ctx.fillText(`${r.totalPantheonPts} PTS`, tableX + 1015, curY + 30);
+
+        curY += rowH + rowGap;
+      });
+    } else {
+      // РЕЖИМ B: СТАНДАРТНЫЕ КАРТОЧКИ (РОСТЕР / НОВОСТЬ / РАСПИСАНИЕ / APEX RANK)
+      const headerMaxW = hasWeeklyKpis ? 1148 : 835;
       const badgeStr = cleanCanvasText(badge).toUpperCase() || 'CYBER 6 ESPORTS // OFFICIAL';
       fitFont(badgeStr, '800', 14, 10.5, 'Orbitron, Montserrat, sans-serif', headerMaxW - 36);
       const badgeBoxW = Math.min(headerMaxW, Math.max(340, Math.ceil(ctx.measureText(badgeStr).width) + 38));
@@ -6050,16 +6206,16 @@
       ctx.strokeStyle = accent;
       ctx.lineWidth = 1.2;
       ctx.strokeRect(64, 52, badgeBoxW, 34);
-      ctx.fillStyle = accent;
+      ctx.fillStyle = '#f5f3ee';
       ctx.fillText(badgeStr, 82, 74);
 
       const titleStr = cleanCanvasText(title).toUpperCase();
-      fitFont(titleStr, '900', hasWeeklyKpis ? 33 : 35, 19, 'Orbitron, Montserrat, sans-serif', headerMaxW);
+      fitFont(titleStr, '900', 35, 19, 'Orbitron, Montserrat, sans-serif', headerMaxW);
       const titleLines = wrapTextLines(titleStr, headerMaxW).slice(0, 2);
       ctx.fillStyle = '#ffffff';
       let curY = 128;
       titleLines.forEach((tl) => {
-        fitFont(tl, '900', titleLines.length > 1 ? 26 : (hasWeeklyKpis ? 33 : 35), 17, 'Orbitron, Montserrat, sans-serif', headerMaxW);
+        fitFont(tl, '900', titleLines.length > 1 ? 26 : 35, 17, 'Orbitron, Montserrat, sans-serif', headerMaxW);
         ctx.fillText(tl, 64, curY);
         curY += titleLines.length > 1 ? 32 : 38;
       });
@@ -6076,137 +6232,78 @@
         });
       }
 
-      if (hasWeeklyKpis) {
-        const boxW = 272;
-        const boxH = 82;
-        const kpiTopY = Math.max(190, curY + 8);
-        weeklyKpis.forEach((kpi, idx) => {
-          const bx = 64 + idx * (boxW + 18);
-          ctx.fillStyle = 'rgba(212, 175, 55, 0.08)';
-          ctx.fillRect(bx, kpiTopY, boxW, boxH);
-          ctx.strokeStyle = 'rgba(200, 24, 37, 0.42)';
-          ctx.lineWidth = 1.2;
-          ctx.strokeRect(bx, kpiTopY, boxW, boxH);
+      // Логотип C6E справа в строгом премиальном медальоне
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(1062, 355, 134, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(200, 24, 37, 0.58)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
 
-          const lblTxt = cleanCanvasText(kpi.label).toUpperCase();
-          ctx.fillStyle = '#9e9689';
-          fitFont(lblTxt, '800', 11.5, 9.5, 'Orbitron, Montserrat, sans-serif', boxW - 24);
-          ctx.fillText(lblTxt, bx + 14, kpiTopY + 26);
-
-          const valTxt = cleanCanvasText(kpi.value);
-          ctx.fillStyle = kpi.color || '#ffffff';
-          fitFont(valTxt, '900', 22, 13, 'Orbitron, Montserrat, sans-serif', boxW - 24);
-          ctx.fillText(valTxt, bx + 14, kpiTopY + 60);
-        });
-
-        let rowY = kpiTopY + boxH + 16;
-        const rowW = 1148;
-        const maxRows = lines.slice(0, 6);
-        const availH = 620 - rowY;
-        const gap = 6;
-
-        maxRows.forEach((rawLine, idx) => {
-          const cleanLine = cleanCanvasText(rawLine);
-          ctx.font = '700 16.5px Montserrat, sans-serif';
-          let wrapped = wrapTextLines(cleanLine, rowW - 36);
-          if (wrapped.length > 2) {
-            ctx.font = '700 14px Montserrat, sans-serif';
-            wrapped = wrapTextLines(cleanLine, rowW - 36).slice(0, 2);
-          }
-          const lineH = wrapped.length > 1 ? 18 : 20;
-          const rowH = Math.max(38, Math.min(Math.floor(availH / Math.max(1, maxRows.length)) - gap, wrapped.length * lineH + 16));
-
-          ctx.fillStyle = idx === 0 ? 'rgba(212, 175, 55, 0.13)' : 'rgba(255, 255, 255, 0.035)';
-          ctx.fillRect(64, rowY, rowW, rowH);
-          ctx.strokeStyle = idx === 0 ? 'rgba(212, 175, 55, 0.48)' : 'rgba(255, 255, 255, 0.08)';
-          ctx.strokeRect(64, rowY, rowW, rowH);
-
-          ctx.fillStyle = accent;
-          ctx.fillRect(64, rowY, 4, rowH);
-
-          ctx.fillStyle = '#f5f2eb';
-          const totalTextH = wrapped.length * lineH;
-          let textY = rowY + Math.round((rowH - totalTextH) / 2) + lineH - 4;
-          wrapped.forEach((wl) => {
-            fitFont(wl, '700', wrapped.length > 1 ? 15 : 17, 12, 'Montserrat, sans-serif', rowW - 36);
-            ctx.fillText(wl, 84, textY);
-            textY += lineH;
-          });
-          rowY += rowH + gap;
-        });
-      } else {
-        // Логотип C6E справа в строгом премиальном медальоне без лишнего свечения
+      if (bgBrandLogo && bgBrandLogo.complete && bgBrandLogo.naturalWidth > 0) {
         ctx.save();
         ctx.beginPath();
-        ctx.arc(1062, 355, 134, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(200, 24, 37, 0.58)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        ctx.arc(1062, 355, 126, 0, Math.PI * 2);
+        ctx.clip();
+        const sc = Math.min(242 / bgBrandLogo.naturalWidth, 242 / bgBrandLogo.naturalHeight);
+        const lw = bgBrandLogo.naturalWidth * sc;
+        const lh = bgBrandLogo.naturalHeight * sc;
+        ctx.fillStyle = '#060609';
+        ctx.fillRect(936, 229, 252, 252);
+        ctx.drawImage(bgBrandLogo, 1062 - lw / 2, 355 - lh / 2, lw, lh);
         ctx.restore();
-
-        const logoImg = document.getElementById('hiddenBrandLogo');
-        if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(1062, 355, 126, 0, Math.PI * 2);
-          ctx.clip();
-          const sc = Math.min(252 / logoImg.naturalWidth, 252 / logoImg.naturalHeight);
-          const lw = logoImg.naturalWidth * sc;
-          const lh = logoImg.naturalHeight * sc;
-          ctx.fillStyle = '#08090c';
-          ctx.fillRect(936, 229, 252, 252);
-          ctx.drawImage(logoImg, 1062 - lw / 2, 355 - lh / 2, lw, lh);
-          ctx.restore();
-        }
-
-        const lineW = 835;
-        let rowY = Math.max(206, curY + 12);
-        const maxRows = lines.slice(0, 6);
-        const availH = 618 - rowY;
-        const gap = 8;
-
-        maxRows.forEach((rawLine, idx) => {
-          const cleanLine = cleanCanvasText(rawLine);
-          ctx.font = '700 16.5px Montserrat, sans-serif';
-          let wrapped = wrapTextLines(cleanLine, lineW - 36);
-          if (wrapped.length > 2) {
-            ctx.font = '700 14px Montserrat, sans-serif';
-            wrapped = wrapTextLines(cleanLine, lineW - 36).slice(0, 3);
-          }
-          const lineH = wrapped.length >= 3 ? 17 : 20;
-          const rowH = Math.max(44, Math.min(Math.floor(availH / Math.max(1, maxRows.length)) - gap, wrapped.length * lineH + 18));
-
-          ctx.fillStyle = idx === 0 ? 'rgba(200, 24, 37, 0.14)' : 'rgba(255, 255, 255, 0.035)';
-          ctx.fillRect(64, rowY, lineW, rowH);
-          ctx.strokeStyle = idx === 0 ? 'rgba(200, 24, 37, 0.48)' : 'rgba(255, 255, 255, 0.08)';
-          ctx.strokeRect(64, rowY, lineW, rowH);
-
-          ctx.fillStyle = accent;
-          ctx.fillRect(64, rowY, 4, rowH);
-
-          ctx.fillStyle = '#f5f2eb';
-          const totalTextH = wrapped.length * lineH;
-          let textY = rowY + Math.round((rowH - totalTextH) / 2) + lineH - 4;
-          wrapped.forEach((wl) => {
-            fitFont(wl, '700', wrapped.length > 1 ? 15 : 17, 12, 'Montserrat, sans-serif', lineW - 36);
-            ctx.fillText(wl, 84, textY);
-            textY += lineH;
-          });
-          rowY += rowH + gap;
-        });
       }
+
+      const lineW = 835;
+      let rowY = Math.max(206, curY + 12);
+      const maxRows = lines.slice(0, 8);
+      const availH = (canvasH - 102) - rowY;
+      const gap = 8;
+
+      maxRows.forEach((rawLine, idx) => {
+        const cleanLine = cleanCanvasText(rawLine);
+        ctx.font = '700 16.5px Montserrat, sans-serif';
+        let wrapped = wrapTextLines(cleanLine, lineW - 36);
+        if (wrapped.length > 2) {
+          ctx.font = '700 14px Montserrat, sans-serif';
+          wrapped = wrapTextLines(cleanLine, lineW - 36).slice(0, 3);
+        }
+        const lineH = wrapped.length >= 3 ? 17 : 20;
+        const rowH = Math.max(42, Math.min(Math.floor(availH / Math.max(1, maxRows.length)) - gap, wrapped.length * lineH + 18));
+
+        ctx.fillStyle = idx === 0 ? 'rgba(200, 24, 37, 0.14)' : 'rgba(255, 255, 255, 0.035)';
+        ctx.fillRect(64, rowY, lineW, rowH);
+        ctx.strokeStyle = idx === 0 ? 'rgba(200, 24, 37, 0.48)' : 'rgba(255, 255, 255, 0.08)';
+        ctx.strokeRect(64, rowY, lineW, rowH);
+
+        ctx.fillStyle = accent;
+        ctx.fillRect(64, rowY, 4, rowH);
+
+        ctx.fillStyle = '#f5f3ee';
+        const totalTextH = wrapped.length * lineH;
+        let textY = rowY + Math.round((rowH - totalTextH) / 2) + lineH - 4;
+        wrapped.forEach((wl) => {
+          fitFont(wl, '700', wrapped.length > 1 ? 15 : 17, 12, 'Montserrat, sans-serif', lineW - 36);
+          ctx.fillText(wl, 84, textY);
+          textY += lineH;
+        });
+        rowY += rowH + gap;
+      });
     }
 
-    // Нижний колонтитул
-    ctx.fillStyle = 'rgba(212, 175, 55, 0.25)';
-    ctx.fillRect(64, 634, 1152, 1);
-    ctx.fillStyle = '#9e9689';
+    // Нижний колонтитул (всегда динамически привязан к низу холста!)
+    const footLineY = canvasH - 76;
+    const footTxtY = canvasH - 46;
+    ctx.fillStyle = 'rgba(200, 24, 37, 0.35)';
+    ctx.fillRect(64, footLineY, canvasW - 128, 1);
+    ctx.fillStyle = '#9a9691';
     ctx.font = '800 13.5px Orbitron, Montserrat, sans-serif';
-    ctx.fillText('CYBER 6 ESPORTS [C6E]  •  OFFICIAL PORTAL: CYBER6ESPORTS.GITHUB.IO', 64, 664);
+    ctx.fillText('CYBER 6 ESPORTS [C6E]  •  OFFICIAL PORTAL: CYBER6ESPORTS.GITHUB.IO', 64, footTxtY);
 
     const founderTag = (TG_CONFIG.founderUsername || '@kascheff').toUpperCase();
     ctx.fillStyle = '#e52836';
-    ctx.fillText(`FOUNDER: ${founderTag}`, 980, 664);
+    ctx.fillText(`FOUNDER: ${founderTag}`, canvasW - 300, footTxtY);
 
     return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.94));
   }
@@ -6253,11 +6350,37 @@
   // Переопределяем все функции отправки в Telegram так, чтобы ВСЁ уходило карточкой и только со ссылкой!
   // 1) ЕЖЕНЕДЕЛЬНЫЙ ОТЧЁТ О КЛАНЕ И ИГРОКАХ -> СТРОГО В ГРУППУ (groupId) С КАРТОЧКОЙ И ДЕТАЛЬНОЙ АНАЛИТИКОЙ
   window.publishWeeklyReportToTG = async () => {
-    const sourceRoster = allKnownRosterPlayers.length > 0 ? allKnownRosterPlayers : cachedRoster;
-    if (sourceRoster.length === 0) return showToast("Сначала добавьте игроков в Состав!", true);
-    showToast("Генерирую карточку Еженедельного отчёта клана и отправляю в Группу...");
+    showToast("Собираю полный состав (Основной + Запас) и формирую HD-отчёт...");
 
-    // Считаем статистику клана по пракам/матчам
+    // Гарантированно собираем ВСЕХ игроков из Основного (roster_main) и Запаса (roster_reserve)
+    let mainList = Array.isArray(knownMainList) && knownMainList.length > 0 ? knownMainList : [];
+    let reserveList = Array.isArray(knownReserveList) && knownReserveList.length > 0 ? knownReserveList : [];
+
+    try {
+      const [mSnap, rSnap] = await Promise.all([
+        getDoc(doc(db, DB_COLLECTION, "roster_main")),
+        getDoc(doc(db, DB_COLLECTION, "roster_reserve"))
+      ]);
+      if (mSnap.exists() && Array.isArray(mSnap.data().list)) mainList = mSnap.data().list;
+      if (rSnap.exists() && Array.isArray(rSnap.data().list)) reserveList = rSnap.data().list;
+    } catch (e) {
+      console.warn("Fallback to cached rosters:", e);
+    }
+
+    const mergedMap = new Map();
+    mainList.forEach(p => {
+      if (p && p.nick) mergedMap.set(normalizeAdminNickKey(p.nick) || p.nick.toLowerCase(), { ...p, _squadTag: 'ОСН' });
+    });
+    reserveList.forEach(p => {
+      if (p && p.nick) {
+        const k = normalizeAdminNickKey(p.nick) || p.nick.toLowerCase();
+        if (!mergedMap.has(k)) mergedMap.set(k, { ...p, _squadTag: 'ЗАП' });
+      }
+    });
+
+    const fullRoster = Array.from(mergedMap.values());
+    if (fullRoster.length === 0) return showToast("В Основном и Запасном составах пока нет игроков!", true);
+
     const totalMatches = cachedHistory.length;
     let wins = 0, losses = 0, totalClanKills = 0, totalClanDeaths = 0;
 
@@ -6272,50 +6395,49 @@
       });
     });
 
-    const statsList = sourceRoster.map(p => computeAdminPlayerStats(p));
-    statsList.sort((a, b) => parseFloat(b.liveKd) - parseFloat(a.liveKd));
+    const statsList = fullRoster.map(p => ({
+      ...computeAdminPlayerStats(p),
+      squadTag: p._squadTag || 'ОСН'
+    }));
 
-    if (totalClanKills === 0 && statsList.length > 0) {
-      statsList.forEach(s => {
-        totalClanKills += s.kills || 0;
-        totalClanDeaths += s.deaths || 0;
-      });
-    }
+    // Сортировка: сначала игроки с матчами по K/D и APEX PTS, затем без матчей (Основной выше Запаса)
+    statsList.sort((a, b) => {
+      const aActive = a.matchesPlayed > 0 ? 1 : 0;
+      const bActive = b.matchesPlayed > 0 ? 1 : 0;
+      if (bActive !== aActive) return bActive - aActive;
+      const kdDiff = (parseFloat(b.liveKd) || 0) - (parseFloat(a.liveKd) || 0);
+      if (Math.abs(kdDiff) > 0.001) return kdDiff;
+      if (b.totalPantheonPts !== a.totalPantheonPts) return b.totalPantheonPts - a.totalPantheonPts;
+      return (a.squadTag === 'ОСН' ? 0 : 1) - (b.squadTag === 'ОСН' ? 0 : 1);
+    });
 
-    const avgRosterKd = statsList.length > 0
-      ? (statsList.reduce((acc, s) => acc + (parseFloat(s.liveKd) || 1), 0) / statsList.length).toFixed(2)
-      : '1.00';
-    const clanKd = totalClanDeaths > 0 ? (totalClanKills / totalClanDeaths).toFixed(2) : avgRosterKd;
-    const winRatePct = totalMatches > 0 ? Math.round((wins / totalMatches) * 100) : 100;
+    const clanKd = totalClanDeaths > 0 ? (totalClanKills / totalClanDeaths).toFixed(2) : '0.00';
+    const winRatePct = totalMatches > 0 ? Math.round((wins / totalMatches) * 100) : 0;
 
     const weeklyKpis = [
-      { label: 'СЫГРАНО ПРАКОВ', value: `${totalMatches} МАТЧЕЙ`, color: '#ffffff' },
+      { label: 'СЫГРАНО ПРАКОВ', value: `${totalMatches} МАТЧЕЙ`, color: '#f5f3ee' },
       { label: 'ПОБЕДЫ / ПОРАЖЕНИЯ', value: `${wins}W / ${losses}L (${winRatePct}%)`, color: '#00e676' },
-      { label: 'ОБЩИЙ К/Д КЛАНА', value: `${clanKd} K/D`, color: '#f5b041' },
+      { label: 'ОБЩИЙ К/Д КЛАНА', value: `${clanKd} K/D`, color: '#e52836' },
       { label: 'УБИЙСТВА / СМЕРТИ', value: `${totalClanKills} У / ${totalClanDeaths} С`, color: '#38bdf8' }
     ];
 
-    const playerLines = statsList.slice(0, 6).map((st, i) => {
-      return `#${i + 1} ${st.nick}  |  Убийств: ${st.kills}  |  Смертей: ${st.deaths}  |  K/D: ${st.liveKd}  |  APEX: ${st.totalPantheonPts} PTS`;
-    });
-
     const ok = await sendCleanCardToTelegram({
       target: 'group',
-      linkLabel: 'Подробная статистика и Еженедельный отчёт на сайте CYBER 6 ESPORTS [C6E]',
+      linkLabel: `Полный еженедельный отчёт (${statsList.length} игроков: Основа + Запас) на сайте CYBER 6 ESPORTS [C6E]`,
       sectionPath: 'history',
       cardConfig: {
-        badge: 'WEEKLY CLAN & PLAYERS REPORT // [C6E]',
+        badge: `WEEKLY FULL ROSTER REPORT // ОСНОВА (${mainList.length}) + ЗАПАС (${reserveList.length})`,
         title: 'ЕЖЕНЕДЕЛЬНЫЙ ОТЧЁТ КЛАНА [C6E]',
-        subtitle: `ПРАКОВ: ${totalMatches}  |  ПОБЕД: ${wins} / ПОРАЖЕНИЙ: ${losses}  |  К/Д КЛАНА: ${clanKd}`,
+        subtitle: `ВСЕГО БОЙЦОВ: ${statsList.length}  •  ПРАКОВ: ${totalMatches}  •  ПОБЕД: ${wins} / ПОРАЖЕНИЙ: ${losses}  •  К/Д КЛАНА: ${clanKd}`,
         weeklyKpis,
-        lines: playerLines,
-        accentColor: '#f5b041'
+        weeklyRows: statsList,
+        accentColor: '#c81825'
       }
     });
 
     if (ok) {
-      showToast("Карточка Еженедельного отчёта отправлена в Группу!");
-      await logAdminAction("ЕЖЕНЕДЕЛЬНЫЙ ОТЧЁТ", `Отправил карточку отчёта в группу (Матчей: ${totalMatches}, K/D клана: ${clanKd})`);
+      showToast(`✅ Полный отчёт (${statsList.length} игроков: Основа + Запас) отправлен в Группу!`);
+      await logAdminAction("ЕЖЕНЕДЕЛЬНЫЙ ОТЧЁТ", `Отправил полный отчёт в группу (${statsList.length} игроков, Матчей: ${totalMatches}, K/D клана: ${clanKd})`);
     }
   };
 
